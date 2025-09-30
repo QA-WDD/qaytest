@@ -1,17 +1,19 @@
-"use client";
-
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardHeader,
   CardContent,
-  CardTitle,
   CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { getPriorityColor, getStatusColor } from "@/helpers/getStyles";
 import Link from "next/link";
+
 import { TestCasesPageProps } from "./type";
 import useTestCasesPage from "./useTestCases";
+import Filters from "./filters";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 export default async function TestCasesPage({
   searchParams,
@@ -22,115 +24,36 @@ export default async function TestCasesPage({
     currentProject,
     selectedProjectId,
     filterStatus,
-    getStatusColor,
-    getPriorityColor,
   } = await useTestCasesPage(searchParams);
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-card-foreground">
-              Casos de Prueba
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {currentProject?.name || "Proyecto no encontrado"}
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button
-              asChild
-              variant="outline"
-              className="border-border bg-transparent"
-            >
-              <Link href="/dashboard">Dashboard</Link>
-            </Button>
-            <Button
-              asChild
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              <Link href={`/test-cases/new?project=${selectedProjectId}`}>
-                Crear Caso de Prueba
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Casos de Prueba"
+        description="Lista de casos de prueba"
+        cancelHref="/dashboard"
+        cancelLabel="Dashboard"
+      >
+        <Button
+          asChild
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          <Link href={`/test-cases/new?project=${selectedProjectId}`}>
+            Crear Caso de Prueba
+          </Link>
+        </Button>
+      </PageHeader>
 
       <main className="container mx-auto px-4 py-8">
         {/* Project & Status Filters */}
-        <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          {/* Project Selector */}
-          <div>
-            <label className="block text-sm font-medium text-card-foreground mb-2">
-              Proyecto:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {projects.map((project) => (
-                <Button
-                  key={project.id}
-                  asChild
-                  variant={
-                    project.id === selectedProjectId ? "default" : "outline"
-                  }
-                  className={
-                    project.id === selectedProjectId
-                      ? "bg-primary text-primary-foreground"
-                      : "border-border"
-                  }
-                >
-                  <Link href={`/test-cases?project=${project.id}`}>
-                    {project.name}
-                  </Link>
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Estado Filtro */}
-          <div>
-            <label className="block text-sm font-medium text-card-foreground mb-2">
-              Filtrar por estado:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                asChild
-                variant={
-                  filterStatus === "all" || !filterStatus
-                    ? "default"
-                    : "outline"
-                }
-              >
-                <Link
-                  href={`/test-cases?project=${selectedProjectId}&status=all`}
-                >
-                  Todos
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant={filterStatus === "active" ? "default" : "outline"}
-              >
-                <Link
-                  href={`/test-cases?project=${selectedProjectId}&status=active`}
-                >
-                  Activos
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant={filterStatus === "closed" ? "default" : "outline"}
-              >
-                <Link
-                  href={`/test-cases?project=${selectedProjectId}&status=closed`}
-                >
-                  Cerrados
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
+        <Filters
+          projects={projects}
+          selectedProjectId={selectedProjectId}
+          filterStatus={filterStatus}
+          month={searchParams.month}
+          sprint={searchParams.sprint}
+          search={searchParams.search}
+        />
 
         {/* Test Cases Grid */}
         {testCases && testCases.length > 0 ? (

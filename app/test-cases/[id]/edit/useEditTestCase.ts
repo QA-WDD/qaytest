@@ -134,6 +134,7 @@ export function useEditTestCase(testCaseId: string | undefined) {
         preconditions,
         setPreconditions,
         steps,
+        setSteps, // <-- agregar esto
         addStep,
         updateStep,
         expectedResult,
@@ -160,4 +161,5 @@ export function useEditTestCase(testCaseId: string | undefined) {
         error,
         handleUpdate,
     };
+
 }

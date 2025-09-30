@@ -1,3 +1,6 @@
+/* "use client";
+ */
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,13 +10,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 
-interface TestCasePageProps {
-  params: Promise<{ id: string }>;
-}
+import type { TestCasePageProps } from "./types";
+import {
+  fetchTestCaseData,
+  safeParseSteps,
+  safeParseStepsStatus,
+  getStatusColor,
+  getPriorityColor,
+  getExecutionStatusColor,
+  getExecutionStatusText,
+} from "./logic";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 export default async function TestCasePage({ params }: TestCasePageProps) {
   const { id } = await params;
@@ -21,217 +32,42 @@ export default async function TestCasePage({ params }: TestCasePageProps) {
 
   // Auth
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data?.user) {
-    redirect("/auth/login");
-  }
+  if (error || !data?.user) redirect("/auth/login");
 
-  // Test case
-  const { data: testCase } = await supabase
-    .from("test_cases")
-    .select(
-      `
-      *,
-      users!test_cases_created_by_fkey (
-        full_name,
-        email
-      ),
-      projects (
-        id,
-        name
-      )
-    `
-    )
-    .eq("id", id)
-    .single();
-
-  if (!testCase) {
-    redirect("/test-cases");
-  }
-
-  // Check membership
-  const { data: projectMember } = await supabase
-    .from("project_members")
-    .select("role")
-    .eq("project_id", testCase.project_id)
-    .eq("user_id", data.user.id)
-    .single();
-
-  if (!projectMember) {
-    redirect("/test-cases");
-  }
-
-  // Recent executions
-  const { data: executions } = await supabase
-    .from("test_executions")
-    .select(
-      `
-      *,
-      users!test_executions_executed_by_fkey (
-        full_name
-      )
-    `
-    )
-    .eq("test_case_id", id)
-    .order("execution_date", { ascending: false })
-    .limit(5);
-
-  // History
-  // History
-  const { data: history, error: historyError } = await supabase
-    .from("test_case_history")
-    .select(
-      `
+  // Data
+  const { testCase, executions, history } = await fetchTestCaseData(
     id,
-    field_name,
-    old_value,
-    new_value,
-    changed_at,
-    users!test_case_history_changed_by_fkey (
-      id,
-      full_name
-    )
-  `
-    )
-    .eq("test_case_id", id)
-    .order("changed_at", { ascending: false })
-    .limit(10);
-
-  if (historyError) {
-    console.error("Error fetching history:", historyError);
-  }
-
-  // Helpers
-  const safeParseSteps = (raw: any): { action: string; expected: string }[] => {
-    if (!raw) return [];
-    if (typeof raw === "string") {
-      try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-    if (Array.isArray(raw)) return raw;
-    return [];
-  };
-
-  const safeParseStepsStatus = (raw: any): any[] => {
-    if (!raw) return [];
-    if (typeof raw === "string") {
-      try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-    if (Array.isArray(raw)) return raw;
-    return [];
-  };
+    data.user.id
+  );
 
   const stepsArray = safeParseSteps(testCase.steps);
   const latestStepsStatus = safeParseStepsStatus(executions?.[0]?.steps_status);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "draft":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "deprecated":
-        return "bg-red-100 text-red-800 border-red-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "critical":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "high":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      case "medium":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      case "low":
-        return "bg-gray-100 text-gray-800 border-gray-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getExecutionStatusColor = (status: string) => {
-    switch (status) {
-      case "passed":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "failed":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "blocked":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      case "skipped":
-        return "bg-gray-100 text-gray-800 border-gray-200";
-      case "not_executed":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getExecutionStatusText = (status: string) => {
-    switch (status) {
-      case "passed":
-        return "Pasó";
-      case "failed":
-        return "Falló";
-      case "blocked":
-        return "Bloqueado";
-      case "skipped":
-        return "Omitido";
-      case "not_executed":
-        return "No Ejecutado";
-      default:
-        return status;
-    }
-  };
-
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-card-foreground">
-              {testCase.title}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {testCase.projects?.name}
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button
-              asChild
-              variant="outline"
-              className="border-border bg-transparent"
-            >
-              <Link href={`/test-cases?project=${testCase.project_id}`}>
-                Volver a Casos
-              </Link>
-            </Button>
-            <Button
-              asChild
-              className="bg-accent text-accent-foreground hover:bg-accent/90"
-            >
-              <Link href={`/test-cases/${id}/execute`}>Ejecutar Caso</Link>
-            </Button>
-            <Button
-              asChild
-              /*     variant="secondary" */
-              className="bg-accent text-accent-foreground hover:bg-accent/90"
-            >
-              <Link href={`/test-cases/${id}/edit`}>Editar Caso</Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PageHeader title={testCase.title} description={testCase.projects?.name}>
+        <Button
+          asChild
+          variant="outline"
+          className="border-border bg-transparent"
+        >
+          <Link href={`/test-cases?project=${testCase.project_id}`}>
+            Volver a Casos
+          </Link>
+        </Button>
+        <Button
+          asChild
+          className="bg-accent text-accent-foreground hover:bg-accent/90"
+        >
+          <Link href={`/test-cases/${id}/execute`}>Ejecutar Caso</Link>
+        </Button>
+        <Button
+          asChild
+          className="bg-accent text-accent-foreground hover:bg-accent/90"
+        >
+          <Link href={`/test-cases/${id}/edit`}>Editar Caso</Link>
+        </Button>
+      </PageHeader>
 
       <main className="container mx-auto px-4 py-8">
         <div className="grid gap-6 lg:grid-cols-3">

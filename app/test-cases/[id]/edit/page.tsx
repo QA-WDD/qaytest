@@ -22,11 +22,11 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEditTestCase } from "./useEditTestCase";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 export default function EditTestCasePageUI() {
-  const params = useParams();
-  const testCaseId = params.id;
-
+  const { id } = useParams();
+  const testCaseId = Array.isArray(id) ? id[0] : id;
   const {
     title,
     setTitle,
@@ -60,16 +60,12 @@ export default function EditTestCasePageUI() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-card-foreground">
-            Editar Caso de Prueba
-          </h1>
-          <Button asChild variant="outline">
-            <Link href={`/test-cases`}>Cancelar</Link>
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title="Editar Caso de Prueba"
+        description="Modifica los datos del caso existente"
+        cancelHref="/test-cases"
+        cancelLabel="Dashboard"
+      />
 
       <main className="container mx-auto px-4 py-8 max-w-5xl">
         {/* Formulario */}

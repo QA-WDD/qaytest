@@ -1,8 +1,5 @@
 "use client";
 
-import type React from "react";
-import { useState, useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,9 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -21,9 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useNewTestCase } from "./useNewTestCase";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 type Step = { action: string; expected: string };
 type Project = { id: string; name: string };
@@ -59,31 +55,13 @@ export default function NewTestCasePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-card-foreground">
-              Crear Caso de Prueba
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Crea un nuevo caso de prueba
-            </p>
-          </div>
-          <Button
-            asChild
-            variant="outline"
-            className="border-border bg-transparent"
-          >
-            <Link
-              href={`/test-cases${
-                selectedProject ? `?project=${selectedProject}` : ""
-              }`}
-            >
-              Cancelar
-            </Link>
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title="Crear Caso de Prueba"
+        description="Crea un nuevo caso de prueba"
+        cancelHref={`/test-cases${
+          selectedProject ? `?project=${selectedProject}` : ""
+        }`}
+      />
 
       <main className="container mx-auto px-4 py-8 max-w-5xl">
         <Card className="border-border">

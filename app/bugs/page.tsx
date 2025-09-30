@@ -1,5 +1,3 @@
-// app/bugs/page.tsx
-import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,125 +10,54 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { redirect } from "next/navigation";
 import ProjectSwitcherClient from "./ProjectSwitcherClient";
-
-interface BugsPageProps {
-  searchParams: Promise<{ project?: string }>;
-}
+import { BugsPageProps } from "./bug";
+import {
+  getBugsByProject,
+  getStatusColor,
+  getStatusText,
+  getUserProjects,
+} from "./useBugs";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 export default async function BugsPage({ searchParams }: BugsPageProps) {
   const { project: selectedProjectId } = await searchParams;
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data?.user) {
-    redirect("/auth/login");
-  }
+  if (error || !data?.user) redirect("/auth/login");
 
-  // Get user's projects
-  const { data: userProjects } = await supabase
-    .from("project_members")
-    .select(
-      `
-      project_id,
-      projects (
-        id,
-        name
-      )
-    `
-    )
-    .eq("user_id", data.user.id);
+  const projects = await getUserProjects(data.user.id);
 
-  const projects = (userProjects ?? []).flatMap((up: any) =>
-    up?.projects
-      ? [{ id: String(up.projects.id), name: String(up.projects.name) }]
-      : []
-  );
-
-  // If no project selected, redirect to first available project
   if (!selectedProjectId && projects.length > 0) {
     redirect(`/bugs?project=${projects[0].id}`);
   }
 
-  // Get bugs for selected project (if any)
-  const { data: bugs } = await supabase
-    .from("bugs")
-    .select(
-      `
-      *,
-      users!bugs_reported_by_fkey ( full_name ),
-      assigned_user:users!bugs_assigned_to_fkey ( full_name ),
-      test_cases ( title )
-    `
-    )
-    .eq("project_id", selectedProjectId ?? projects[0]?.id ?? null)
-    .order("created_at", { ascending: false });
-
+  const bugs = await getBugsByProject(
+    selectedProjectId ?? projects[0]?.id ?? ""
+  );
   const currentProject = projects.find((p) => p.id === selectedProjectId);
-
-  const getStatusText = (s: string) => {
-    switch (s) {
-      case "open":
-        return "Abierto";
-      case "in_progress":
-        return "En Progreso";
-      case "resolved":
-        return "Resuelto";
-      case "closed":
-        return "Cerrado";
-      case "reopened":
-        return "Reabierto";
-      default:
-        return s;
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "open":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "in_progress":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "resolved":
-        return "bg-green-100 text-green-800 border-green-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  // --- UI (server-rendered) ---
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-card-foreground">Bugs</h1>
-            <p className="text-sm text-muted-foreground">
-              {currentProject?.name || "Proyecto no encontrado"}
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button
-              asChild
-              variant="outline"
-              className="border-border bg-transparent"
-            >
-              <Link href="/dashboard">Dashboard</Link>
-            </Button>
-            <Button
-              asChild
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              <Link
-                href={`/bugs/new?project=${
-                  selectedProjectId ?? projects[0]?.id ?? ""
-                }`}
-              >
-                Reportar Bug
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Bugs"
+        description={currentProject?.name || "Proyecto no encontrado"}
+        cancelHref="/dashboard"
+        cancelLabel="Dashboard"
+      >
+        <Button
+          asChild
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          <Link
+            href={`/bugs/new?project=${
+              selectedProjectId ?? projects[0]?.id ?? ""
+            }`}
+          >
+            Reportar Bug
+          </Link>
+        </Button>
+      </PageHeader>
 
       <main className="container mx-auto px-4 py-8">
         {/* Project selector is a client component (no server-side handlers passed) */}

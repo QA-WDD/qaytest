@@ -11,7 +11,9 @@ export const useNewTestCase = () => {
     const [preconditions, setPreconditions] = useState("");
     const [steps, setSteps] = useState<Step[]>([{ action: "", expected: "" }]);
     const [status, setStatus] = useState<"draft" | "active">("draft");
-    const [priority, setPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
+    const [priority, setPriority] = useState<
+        "low" | "medium" | "high" | "critical"
+    >("medium");
     const [month, setMonth] = useState("");
     const [sprint, setSprint] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,9 @@ export const useNewTestCase = () => {
     useEffect(() => {
         const loadProjects = async () => {
             const supabase = createClient();
-            const { data: { user } } = await supabase.auth.getUser();
+            const {
+                data: { user },
+            } = await supabase.auth.getUser();
             if (user) {
                 const { data: userProjects } = await supabase
                     .from("project_members")
@@ -44,7 +48,10 @@ export const useNewTestCase = () => {
 
                 setProjects(projectsList);
 
-                if (projectFromUrl && projectsList.find((p) => p.id === projectFromUrl)) {
+                if (
+                    projectFromUrl &&
+                    projectsList.find((p) => p.id === projectFromUrl)
+                ) {
                     setSelectedProject(projectFromUrl);
                 } else if (projectsList.length > 0) {
                     setSelectedProject(projectsList[0].id);
@@ -55,7 +62,8 @@ export const useNewTestCase = () => {
         loadProjects();
     }, [projectFromUrl]);
 
-    const addStep = () => setSteps([...steps, { action: "", expected: "" }]);
+    const addStep = () =>
+        setSteps([...steps, { action: "", expected: "" }]);
 
     const updateStep = (index: number, field: keyof Step, value: string) => {
         const newSteps = [...steps];
@@ -63,15 +71,22 @@ export const useNewTestCase = () => {
         setSteps(newSteps);
     };
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
         setIsLoading(true);
         setError(null);
 
         try {
             const supabase = createClient();
-            const { data: { user } } = await supabase.auth.getUser();
+            const {
+                data: { user },
+            } = await supabase.auth.getUser();
             if (!user) throw new Error("Usuario no autenticado");
             if (!selectedProject) throw new Error("Debe seleccionar un proyecto");
+            if (!title.trim()) throw new Error("El título es obligatorio");
+            if (!steps.some((s) => s.action.trim() && s.expected.trim())) {
+                throw new Error("Debe haber al menos un paso con acción y resultado");
+            }
 
             const payload: TestCaseForm = {
                 projectId: selectedProject,
@@ -93,7 +108,7 @@ export const useNewTestCase = () => {
                     title: payload.title,
                     description: payload.description,
                     preconditions: payload.preconditions,
-                    steps: JSON.stringify(payload.steps),
+                    steps: payload.steps,
                     status: payload.status,
                     priority: payload.priority,
                     month: payload.month,
@@ -105,26 +120,46 @@ export const useNewTestCase = () => {
                 .single();
 
             if (testCaseError) throw testCaseError;
-            router.push(`/test-cases/${testCase.id}`);
+
+            if (testCase?.id) {
+                router.push(`/test-cases/${testCase.id}`);
+            } else {
+                throw new Error("No se pudo obtener el ID del caso creado");
+            }
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : "Error al crear el caso de prueba");
+            setError(
+                err instanceof Error ? err.message : "Error al crear el caso de prueba"
+            );
         } finally {
             setIsLoading(false);
         }
     };
 
     return {
-        title, setTitle,
-        description, setDescription,
-        preconditions, setPreconditions,
-        steps, addStep, updateStep,
-        status, setStatus,
-        priority, setPriority,
-        month, setMonth,
-        sprint, setSprint,
-        error, isLoading,
-        projects, selectedProject, setSelectedProject,
-        storyId, setStoryId,
+        title,
+        setTitle,
+        description,
+        setDescription,
+        preconditions,
+        setPreconditions,
+        steps,
+        addStep,
+        updateStep,
+        status,
+        setStatus,
+        priority,
+        setPriority,
+        month,
+        setMonth,
+        sprint,
+        setSprint,
+        error,
+        isLoading,
+        projects,
+        selectedProject,
+        setSelectedProject,
+        storyId,
+        setStoryId,
         handleSubmit,
     };
 };

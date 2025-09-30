@@ -1,3 +1,6 @@
+/* /* "use client";
+ */
+
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -12,6 +15,16 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { BugCommentsSection } from "@/components/bug-comments-section";
 import { BugStatusUpdate } from "@/components/bug-status-update";
+import { getBugData } from "./useBug";
+import {
+  getPriorityColor,
+  getPriorityText,
+  getSeverityColor,
+  getSeverityText,
+  getStatusColor,
+  getStatusText,
+} from "@/helpers/getStyles";
+import { PageHeader } from "@/components/ui/pageHeader";
 
 interface BugPageProps {
   params: Promise<{ id: string }>;
@@ -19,178 +32,15 @@ interface BugPageProps {
 
 export default async function BugPage({ params }: BugPageProps) {
   const { id } = await params;
+
   const supabase = await createClient();
-
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data?.user) {
-    redirect("/auth/login");
-  }
+  if (error || !data?.user) redirect("/auth/login");
 
-  // Get bug details
-  const { data: bug } = await supabase
-    .from("bugs")
-    .select(
-      `
-      *,
-      users!bugs_reported_by_fkey (
-        full_name,
-        email
-      ),
-      assigned_user:users!bugs_assigned_to_fkey (
-        full_name,
-        email
-      ),
-      projects (
-        id,
-        name
-      ),
-      test_cases (
-        id,
-        title
-      )
-    `
-    )
-    .eq("id", id)
-    .single();
-
-  if (!bug) {
-    redirect("/bugs");
-  }
-
-  // Check if user has access to this project
-  const { data: projectMember } = await supabase
-    .from("project_members")
-    .select("role")
-    .eq("project_id", bug.project_id)
-    .eq("user_id", data.user.id)
-    .single();
-
-  if (!projectMember) {
-    redirect("/bugs");
-  }
-
-  // Get bug comments
-  const { data: comments } = await supabase
-    .from("bug_comments")
-    .select(
-      `
-      *,
-      users!bug_comments_created_by_fkey (
-        full_name
-      )
-    `
-    )
-    .eq("bug_id", id)
-    .order("created_at", { ascending: true });
-
-  // Get bug history
-  const { data: history } = await supabase
-    .from("bug_history")
-    .select(
-      `
-      *,
-      users!bug_history_changed_by_fkey (
-        full_name
-      )
-    `
-    )
-    .eq("bug_id", id)
-    .order("changed_at", { ascending: false })
-    .limit(10);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "open":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "in_progress":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "resolved":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "closed":
-        return "bg-gray-100 text-gray-800 border-gray-200";
-      case "reopened":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "critical":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "high":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      case "medium":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      case "low":
-        return "bg-gray-100 text-gray-800 border-gray-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case "blocker":
-        return "bg-red-100 text-red-800 border-red-200";
-      case "critical":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      case "major":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "minor":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "open":
-        return "Abierto";
-      case "in_progress":
-        return "En Progreso";
-      case "resolved":
-        return "Resuelto";
-      case "closed":
-        return "Cerrado";
-      case "reopened":
-        return "Reabierto";
-      default:
-        return status;
-    }
-  };
-
-  const getPriorityText = (priority: string) => {
-    switch (priority) {
-      case "critical":
-        return "Crítica";
-      case "high":
-        return "Alta";
-      case "medium":
-        return "Media";
-      case "low":
-        return "Baja";
-      default:
-        return priority;
-    }
-  };
-
-  const getSeverityText = (severity: string) => {
-    switch (severity) {
-      case "blocker":
-        return "Bloqueante";
-      case "critical":
-        return "Crítica";
-      case "major":
-        return "Mayor";
-      case "minor":
-        return "Menor";
-      default:
-        return severity;
-    }
-  };
+  const { bug, projectMember, comments, history } = await getBugData(
+    id,
+    data.user.id
+  );
 
   const canManageBug =
     projectMember.role === "admin" ||
@@ -199,40 +49,24 @@ export default async function BugPage({ params }: BugPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-card-foreground">
-              {bug.title}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {bug.projects?.name}
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button
-              asChild
-              variant="outline"
-              className="border-border bg-transparent"
-            >
-              <Link href={`/bugs?project=${bug.project_id}`}>
-                Volver a Bugs
-              </Link>
-            </Button>
-            {bug.test_cases && (
-              <Button
-                asChild
-                variant="outline"
-                className="border-border bg-transparent"
-              >
-                <Link href={`/test-cases/${bug.test_cases.id}`}>
-                  Ver Caso de Prueba
-                </Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title={bug.title}
+        description={bug.projects?.name}
+        cancelHref={`/bugs?project=${bug.project_id}`}
+        cancelLabel="Volver a Bugs"
+      >
+        {bug.test_cases && (
+          <Button
+            asChild
+            variant="outline"
+            className="border-border bg-transparent"
+          >
+            <Link href={`/test-cases/${bug.test_cases.id}`}>
+              Ver Caso de Prueba
+            </Link>
+          </Button>
+        )}
+      </PageHeader>
 
       <main className="container mx-auto px-4 py-8">
         <div className="grid gap-6 lg:grid-cols-3">
@@ -256,7 +90,7 @@ export default async function BugPage({ params }: BugPageProps) {
                     </Badge>
                     {bug.bug_number && (
                       <Badge className="bg-purple-100 text-purple-800 border-purple-200">
-                         BUG - {bug.bug_number}
+                        BUG - {bug.bug_number}
                       </Badge>
                     )}
                   </div>

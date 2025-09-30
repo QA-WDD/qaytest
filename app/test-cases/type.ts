@@ -1,5 +1,12 @@
 export interface TestCasesPageProps {
-  searchParams: Promise<{ project?: string; status?: string }>;
+  searchParams: {
+    project?: string;
+    status?: string;
+    month?: string;
+    sprint?: string;
+    search?: string;
+
+  };
 }
 
 export interface Project {

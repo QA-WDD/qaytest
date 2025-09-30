@@ -1,4 +1,3 @@
-// app/bugs/ProjectSwitcherClient.tsx
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -24,7 +23,6 @@ export default function ProjectSwitcherClient({
 
   const handleChange = (value: string) => {
     if (!value) return;
-    // Usamos router.push para mantener SPA behavior
     router.push(`/bugs?project=${encodeURIComponent(value)}`);
   };
 
